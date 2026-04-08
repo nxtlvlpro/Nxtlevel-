@@ -1,0 +1,1006 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>NXT.COACH — AI Mentor for Professionals</title>
+<meta name="theme-color" content="#04060f">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=JetBrains+Mono:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#04060f;--bg2:#07091a;
+  --blue:#2b7fff;--orange:#ff6b00;--green:#22d3a5;--red:#ff4b6b;--purple:#9b6dff;--gold:#f4c430;
+  --t1:#d0daf0;--t2:rgba(200,215,240,0.55);--t3:rgba(180,200,230,0.28);
+  --border:rgba(255,255,255,0.08);
+}
+body{background:var(--bg);color:var(--t1);font-family:'JetBrains Mono',monospace;padding-bottom:70px;overflow-x:hidden}
+
+/* Анимации */
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:0.6}}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-10px)}75%{transform:translateX(10px)}}
+@keyframes slideDown{from{transform:translateY(-100%)}to{transform:translateY(0)}}
+@keyframes toastIn{from{opacity:0;transform:translate(-50%,20px)}to{opacity:1;transform:translate(-50%,0)}}
+@keyframes toastOut{to{opacity:0;transform:translate(-50%,20px)}}
+@keyframes wave{0%,100%{height:4px}50%{height:20px}}
+@keyframes ticker{0%{transform:translateX(0)}100%{transform:translateX(-50%)}}
+
+/* Основные стили */
+.splash-screen{position:fixed;inset:0;z-index:10000;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;transition:opacity 0.5s}
+.splash-logo{font-size:64px;font-weight:800;background:linear-gradient(135deg,var(--blue),var(--orange));-webkit-background-clip:text;-webkit-text-fill-color:transparent;animation:pulse 2s infinite}
+.splash-loader{width:40px;height:40px;border:3px solid rgba(43,127,255,0.3);border-top-color:var(--blue);border-radius:50%;animation:spin 1s linear infinite;margin-top:24px}
+
+.auth-container{position:fixed;inset:0;z-index:9999;background:var(--bg);display:flex;align-items:center;justify-content:center}
+.lock-screen{text-align:center;color:var(--t1);padding:24px}
+.lock-logo{font-size:48px;font-weight:800;background:linear-gradient(135deg,var(--blue),var(--orange));-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin-bottom:40px}
+.lock-time{font-size:64px;font-weight:300;margin-bottom:8px}
+.lock-date{font-size:16px;color:var(--t2);margin-bottom:40px}
+.unlock-btn{background:rgba(43,127,255,0.1);border:1px solid rgba(43,127,255,0.3);color:var(--blue);padding:16px 32px;border-radius:12px;font-size:14px;cursor:pointer;margin:0 auto;transition:all 0.2s}
+.unlock-btn:hover{background:rgba(43,127,255,0.2)}
+.method-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:24px;max-width:280px}
+.method-btn{background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);border-radius:16px;padding:24px;cursor:pointer;transition:all 0.2s}
+.method-btn:hover:not(:disabled){background:rgba(43,127,255,0.1);border-color:var(--blue)}
+.method-btn:disabled{opacity:0.3;cursor:not-allowed}
+.method-icon{font-size:32px}
+.method-label{font-size:12px;text-transform:uppercase;letter-spacing:0.1em}
+.back-btn{background:none;border:none;color:var(--t2);font-size:14px;cursor:pointer;margin-top:16px}
+.back-btn:hover{color:var(--blue)}
+.pin-entry{width:280px}
+.pin-prompt{text-align:center;font-size:18px;margin-bottom:24px}
+.pin-dots{display:flex;justify-content:center;gap:12px;margin-bottom:16px}
+.pin-dot{width:16px;height:16px;border-radius:50%;border:2px solid rgba(255,255,255,0.3);transition:all 0.15s}
+.pin-dot.filled{background:var(--blue);border-color:var(--blue)}
+.pin-dot.error{border-color:var(--red);animation:shake 0.3s}
+.pin-error{text-align:center;color:var(--red);font-size:12px;margin-bottom:16px;min-height:20px}
+.pin-keypad{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:24px}
+.pin-key{aspect-ratio:1;background:rgba(255,255,255,0.05);border:none;border-radius:50%;color:var(--t1);font-size:24px;cursor:pointer;transition:all 0.15s}
+.pin-key:hover{background:rgba(255,255,255,0.1)}
+.pin-key:active{background:var(--blue);transform:scale(0.95)}
+.pin-key-empty{pointer-events:none;background:transparent!important}
+.pin-key-back{font-size:18px}
+.forgot-pin{display:block;margin:0 auto;background:none;border:none;color:var(--t2);font-size:12px;cursor:pointer}
+.forgot-pin:hover{color:var(--blue)}
+
+.system-status-bar{position:fixed;top:28px;left:0;right:0;height:24px;background:rgba(4,6,15,0.98);border-bottom:1px solid rgba(255,255,255,0.05);display:flex;align-items:center;justify-content:space-between;padding:0 14px;font-size:10px;z-index:198}
+.cost-indicator{color:var(--t2)}
+.mode-badge{padding:2px 6px;border-radius:4px;font-size:8px;font-weight:600}
+.mode-badge.normal{background:rgba(34,211,165,0.2);color:var(--green)}
+.mode-badge.degraded{background:rgba(255,107,0,0.2);color:var(--orange)}
+
+.ticker-wrap{position:fixed;top:52px;left:0;right:0;z-index:196;height:28px;overflow:hidden;background:rgba(2,3,8,0.98);border-bottom:1px solid rgba(43,127,255,0.2)}
+.ticker-track{display:inline-flex;align-items:center;height:28px;white-space:nowrap;animation:ticker 80s linear infinite}
+.ticker-track:hover{animation-play-state:paused}
+.ti{font-size:10px;padding:0 16px}
+.ti-brand{color:var(--orange)}.ti-pos{color:var(--green)}.ti-neg{color:var(--red)}.ti-blue{color:var(--blue)}.ti-sep{color:#3a5a8a}
+
+.header{position:fixed;top:80px;left:0;right:0;z-index:195;display:flex;align-items:center;justify-content:space-between;padding:8px 14px;background:rgba(4,6,15,0.95);backdrop-filter:blur(20px);border-bottom:1px solid rgba(255,255,255,0.05)}
+.logo{display:flex;align-items:center;gap:8px;font-size:14px;letter-spacing:0.15em;font-weight:700}
+.logo span{background:linear-gradient(135deg,var(--blue),var(--orange));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.header-right{display:flex;gap:8px;align-items:center}
+.avatars{display:flex}
+.av-outline{width:28px;height:28px;border-radius:50%;border:1px solid rgba(255,255,255,0.2);display:flex;align-items:center;justify-content:center;font-size:10px;margin-left:-8px;background:var(--bg)}
+.av-outline:first-child{margin-left:0}
+.icon-btn{width:34px;height:34px;border-radius:10px;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);cursor:pointer;position:relative}
+.bell-badge{position:absolute;top:-4px;right:-4px;background:#ff3b30;color:#fff;font-size:8px;width:16px;height:16px;border-radius:50%;display:flex;align-items:center;justify-content:center}
+
+.ai-strip{position:fixed;top:114px;left:0;right:0;z-index:194;display:flex;justify-content:space-between;padding:5px 14px;background:rgba(43,127,255,0.08);border-bottom:1px solid rgba(43,127,255,0.1);font-size:11px}
+.ai-num{color:var(--blue);font-weight:600}
+.ai-delta{color:var(--green)}
+.ai-streak{color:var(--orange)}
+
+.ntu-indicator{position:fixed;top:140px;left:14px;z-index:191;display:flex;align-items:center;gap:6px;font-size:9px;padding:4px 8px;border-radius:6px;background:rgba(155,109,255,0.1);border:1px solid rgba(155,109,255,0.3);color:var(--purple);transition:all 0.3s;opacity:0;pointer-events:none}
+.ntu-indicator.planning{opacity:1}
+.ntu-indicator.executing{opacity:1;background:rgba(43,127,255,0.1);border-color:rgba(43,127,255,0.3);color:var(--blue)}
+.ntu-pulse{width:6px;height:6px;border-radius:50%;background:currentColor;animation:pulse 1s infinite}
+
+.offline-banner{position:fixed;top:140px;left:0;right:0;background:rgba(255,107,0,0.15);border-bottom:1px solid rgba(255,107,0,0.3);color:var(--orange);text-align:center;padding:6px;font-size:10px;z-index:192;animation:slideDown 0.3s}
+.offline-banner.hidden{display:none}
+
+.page{display:none;padding:156px 12px 70px;min-height:100vh}
+.page.active{display:block}
+
+.card{background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);border-radius:20px;margin-bottom:12px;overflow:hidden}
+.card-hd{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;border-bottom:1px solid rgba(255,255,255,0.05);flex-wrap:wrap;gap:6px}
+.card-lbl{font-size:10px;color:#5a7090;text-transform:uppercase;letter-spacing:0.1em}
+.card-status{display:flex;align-items:center;gap:6px;font-size:9px}
+.status-pulse{width:6px;height:6px;border-radius:50%;background:var(--green);animation:pulse 2s infinite}
+
+.term-bar{display:flex;justify-content:space-between;padding:10px 14px;background:rgba(0,0,0,0.3)}
+.ttitle{font-size:11px}
+.tmeta{font-size:10px;color:var(--green)}
+.tterminal{height:220px;overflow-y:auto;display:flex;flex-direction:column-reverse}
+/* Новые задачи внизу, старые поднимаются вверх */
+.tasks-list{display:flex;flex-direction:column}
+.tline{display:flex;align-items:center;gap:8px;padding:8px 14px;border-bottom:1px solid rgba(255,255,255,0.05);cursor:pointer;transition:background 0.2s}
+.tline:hover{background:rgba(255,255,255,0.02)}
+.tline.done{opacity:0.4}
+.tln{width:28px;font-size:10px;color:#3a5a8a}
+.tsym{width:20px;font-size:12px}
+.tkw{font-size:9px;padding:2px 6px;border-radius:4px;font-weight:600}
+.tkw.CRITICAL{background:rgba(255,75,107,0.2);color:var(--red)}
+.tkw.HIGH{background:rgba(255,107,0,0.2);color:var(--orange)}
+.tkw.MEDIUM{background:rgba(43,127,255,0.2);color:var(--blue)}
+.tkw.LOW{background:rgba(90,122,184,0.2);color:#5a7ab8}
+.ttag{margin-left:auto;font-size:9px;color:var(--green);font-weight:600}
+.tdone{margin-left:auto;font-size:9px;color:var(--green)}
+.tinput-row{display:flex;gap:8px;padding:10px 14px;border-top:1px solid rgba(255,255,255,0.05)}
+.tinput{flex:1;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);border-radius:8px;padding:8px 12px;color:#fff;font-size:12px}
+.tinput:focus{outline:none;border-color:var(--blue)}
+.trun{background:var(--blue);border:none;border-radius:8px;padding:8px 16px;color:#fff;cursor:pointer;font-weight:600;transition:all 0.2s}
+.trun:hover{background:#1a6fd9}
+
+.period-tabs{display:flex;gap:6px}
+.pbtn{background:transparent;border:1px solid rgba(255,255,255,0.1);border-radius:6px;padding:4px 10px;color:var(--t3);cursor:pointer;font-size:10px;transition:all 0.2s}
+.pbtn.active{background:rgba(43,127,255,0.2);border-color:var(--blue);color:var(--blue)}
+
+.chart-wrap{padding:10px;height:200px}
+.chart-stats{display:flex;border-top:1px solid rgba(255,255,255,0.05);padding:10px}
+.si{flex:1;text-align:center}
+.sv{font-size:16px;color:var(--green);font-weight:600}
+.sl{font-size:8px;color:#5a7090;margin-top:4px;text-transform:uppercase}
+
+.feed-wrap{max-height:300px;overflow-y:auto}
+.feed-item{display:flex;gap:10px;padding:10px 14px;border-bottom:1px solid rgba(255,255,255,0.05);transition:background 0.2s}
+.feed-item:hover{background:rgba(255,255,255,0.02)}
+.feed-item.pending{opacity:0.6}
+.feed-from{width:32px;height:32px;background:rgba(255,255,255,0.05);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}
+.feed-body{flex:1;min-width:0}
+.feed-meta{display:flex;gap:6px;margin-bottom:4px;font-size:9px;flex-wrap:wrap;align-items:center}
+.feed-sender{color:var(--blue);font-weight:600}
+.feed-to{color:var(--orange)}
+.feed-time{color:#3a5a8a;margin-left:auto}
+.feed-meta-tag{font-size:8px;padding:2px 6px;background:rgba(255,255,255,0.05);border-radius:4px;color:var(--t2)}
+.feed-msg{font-size:11px;color:var(--t2);line-height:1.4;word-break:break-word}
+.cmd-bar{display:flex;gap:8px;padding:10px 14px;border-top:1px solid rgba(255,255,255,0.05);position:sticky;bottom:0;background:rgba(4,6,15,0.95)}
+.cmd-to{background:rgba(43,127,255,0.1);border:1px solid rgba(43,127,255,0.2);border-radius:8px;padding:6px 10px;font-size:9px;cursor:pointer;color:var(--blue);white-space:nowrap}
+.cmd-input{flex:1;background:rgba(255,255,255,0.05);border:none;border-radius:8px;padding:8px 12px;color:#fff;font-size:12px;min-width:0}
+.cmd-input:focus{outline:none}
+.cmd-send{background:var(--blue);border:none;border-radius:8px;width:38px;cursor:pointer;color:#fff;font-size:12px;transition:all 0.2s}
+.cmd-send:hover{background:#1a6fd9}
+
+.agent-row{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid rgba(255,255,255,0.05);cursor:pointer;transition:background 0.2s}
+.agent-row:hover{background:rgba(255,255,255,0.02)}
+.agent-ico{width:32px;height:32px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:14px;flex-shrink:0}
+.agent-info{flex:1;min-width:0}
+.agent-name{font-size:11px;color:var(--t1);font-weight:600}
+.agent-task{font-size:9px;color:#5a7090;margin-top:2px}
+.agent-status{font-size:8px;padding:2px 6px;border-radius:4px;font-weight:600}
+.agent-status.online{background:rgba(34,211,165,0.2);color:var(--green)}
+.agent-status.busy{background:rgba(255,107,0,0.2);color:var(--orange)}
+
+.boss-node{background:rgba(244,196,48,0.1);border:1px solid rgba(244,196,48,0.3);border-radius:16px;padding:12px;text-align:center;margin-bottom:12px;cursor:pointer;transition:all 0.2s}
+.boss-node:hover{background:rgba(244,196,48,0.15)}
+
+.bnav{position:fixed;bottom:0;left:0;right:0;z-index:200;display:flex;justify-content:space-around;padding:8px 0 12px;background:rgba(4,6,15,0.97);backdrop-filter:blur(20px);border-top:1px solid rgba(43,127,255,0.1)}
+.bn{display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;color:var(--t3);transition:all 0.2s;padding:4px 12px;border-radius:8px}
+.bn.active{color:var(--blue);background:rgba(43,127,255,0.1)}
+.bn-lbl{font-size:8px;text-transform:uppercase;letter-spacing:0.05em}
+
+.sfab{position:fixed;bottom:80px;right:16px;width:48px;height:48px;border-radius:50%;background:rgba(34,211,165,0.2);border:2px solid var(--green);display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:150;font-size:24px;transition:all 0.2s}
+.sfab:hover{transform:scale(1.1)}
+.sfab.recording{animation:pulse 1s infinite;background:rgba(255,75,107,0.2);border-color:var(--red)}
+
+.sov{position:fixed;inset:0;z-index:349;background:rgba(0,0,0,0);pointer-events:none;transition:background 0.3s}
+.sov.open{background:rgba(0,0,0,0.5);pointer-events:all}
+.ssheet{position:fixed;bottom:0;left:0;right:0;z-index:350;background:rgba(8,14,36,0.98);border-radius:24px 24px 0 0;padding:20px;transform:translateY(100%);transition:transform 0.3s;border-top:1px solid var(--orange);max-height:80vh;overflow-y:auto}
+.ssheet.open{transform:translateY(0)}
+.smsg{background:rgba(255,255,255,0.05);border-radius:12px;padding:12px;margin-bottom:12px;font-size:13px;line-height:1.5;max-height:200px;overflow-y:auto}
+.smicbtn{width:100%;padding:12px;background:var(--green);border:none;border-radius:12px;color:#04160e;font-weight:600;margin-bottom:8px;cursor:pointer;transition:all 0.2s}
+.smicbtn:hover{background:#1bc48d}
+.smicbtn.recording{background:var(--red);color:#fff;animation:pulse 1s infinite}
+.voice-wave{display:flex;align-items:center;justify-content:center;gap:3px;height:30px;margin:8px 0}
+.voice-bar{width:3px;border-radius:2px;background:var(--green);animation:wave 0.8s ease-in-out infinite}
+.voice-bar:nth-child(2){animation-delay:.1s}
+.voice-bar:nth-child(3){animation-delay:.2s}
+.voice-bar:nth-child(4){animation-delay:.3s}
+.voice-bar:nth-child(5){animation-delay:.2s}
+.voice-bar:nth-child(6){animation-delay:.1s}
+
+.mov{position:fixed;inset:0;z-index:500;background:rgba(0,0,0,0.7);backdrop-filter:blur(12px);display:none;align-items:center;justify-content:center;padding:20px}
+.mov.open{display:flex}
+.modal{background:rgba(10,16,44,0.97);border-radius:20px;padding:20px;width:100%;max-width:360px;border:1px solid rgba(43,127,255,0.3);max-height:90vh;overflow-y:auto}
+.mf{margin-bottom:14px}
+.mf label{font-size:10px;color:#5a7090;display:block;margin-bottom:6px;text-transform:uppercase;letter-spacing:0.05em}
+.mf input,.mf select,.mf textarea{width:100%;padding:10px 12px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);border-radius:10px;color:#fff;font-size:13px}
+.mf input:focus,.mf select:focus{outline:none;border-color:var(--blue)}
+.mbtns{display:flex;gap:8px;margin-top:16px}
+.vbtn{flex:1;padding:10px;border-radius:10px;border:none;cursor:pointer;font-size:13px;transition:all 0.2s}
+.vbtn-blue{background:var(--blue);color:#fff}
+.vbtn-blue:hover{background:#1a6fd9}
+.vbtn-green{background:var(--green);color:#04160e;font-weight:600}
+.vbtn-ghost{background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);color:var(--t2)}
+.vbtn-ghost:hover{background:rgba(255,255,255,0.1)}
+.vbtn-red{background:rgba(255,75,107,0.15);border:1px solid rgba(255,75,107,0.3);color:var(--red)}
+
+.key-status{display:flex;align-items:center;gap:6px;font-size:10px;margin-top:6px;padding:6px 10px;border-radius:8px;background:rgba(255,255,255,0.03)}
+.key-dot{width:6px;height:6px;border-radius:50%}
+.key-dot.ok{background:var(--green)}
+.key-dot.missing{background:rgba(255,255,255,0.2)}
+.key-dot.error{background:var(--red)}
+.key-provider{color:var(--t2);flex:1}
+.key-state.ok{color:var(--green)}
+.key-state.missing{color:#5a7090}
+.key-state.error{color:var(--red)}
+
+.chain-modal{position:fixed;inset:0;z-index:400;background:rgba(0,0,0,0.6);display:none;align-items:flex-end}
+.chain-modal.open{display:flex}
+.chain-sheet{background:rgba(10,16,44,0.98);border-radius:20px 20px 0 0;width:100%;padding:16px;max-height:70vh;overflow-y:auto}
+.chain-opt{display:flex;align-items:center;gap:12px;padding:12px;border-bottom:1px solid rgba(255,255,255,0.05);cursor:pointer;transition:background 0.2s}
+.chain-opt:hover{background:rgba(255,255,255,0.02)}
+.chain-agent-ico{width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:20px}
+.chain-agent-info{flex:1}
+.chain-agent-name{font-size:14px;font-weight:600;color:var(--t1)}
+.chain-agent-role{font-size:11px;color:#5a7090}
+
+.notif-panel{position:fixed;top:114px;right:14px;width:300px;background:rgba(10,16,44,0.98);border:1px solid rgba(255,255,255,0.1);border-radius:16px;z-index:300;padding:0;overflow:hidden;display:none}
+.notif-panel.open{display:block}
+.notif-hd{padding:12px 14px;border-bottom:1px solid rgba(255,255,255,0.05);display:flex;justify-content:space-between;align-items:center}
+.notif-title{font-size:11px;font-weight:600}
+.notif-clear{background:none;border:none;color:var(--t2);font-size:10px;cursor:pointer}
+.notif-clear:hover{color:var(--blue)}
+.notif-item{padding:10px 14px;border-bottom:1px solid rgba(255,255,255,0.04);display:flex;gap:8px;cursor:pointer}
+.notif-item:hover{background:rgba(255,255,255,0.02)}
+.notif-item.unread{border-left:2px solid var(--blue)}
+.notif-ico{font-size:18px;flex-shrink:0}
+.notif-body{flex:1}
+.notif-text{font-size:11px;line-height:1.4}
+.notif-time{font-size:9px;color:#3a5a8a;margin-top:2px}
+.notif-empty{padding:20px;text-align:center;font-size:12px;color:#3a5a8a}
+
+.audit-item{padding:10px 14px;border-bottom:1px solid rgba(255,255,255,0.05);font-size:11px}
+.audit-time{color:#3a5a8a;font-size:9px;margin-bottom:3px}
+.audit-actor{color:var(--blue);font-weight:600}
+.audit-target{color:var(--orange)}
+
+.gate-overlay{position:fixed;inset:0;z-index:800;background:rgba(0,0,0,0.85);backdrop-filter:blur(20px);display:flex;align-items:center;justify-content:center;padding:20px}
+.gate-overlay.hidden{display:none}
+.gate-card{background:rgba(255,255,255,0.1);border-radius:24px;padding:24px;width:100%;max-width:320px;text-align:center;border:1px solid rgba(43,127,255,0.5)}
+.gate-cta{width:100%;padding:14px;background:var(--blue);border:none;border-radius:12px;color:#fff;margin-top:16px;cursor:pointer;font-size:16px;font-weight:600}
+.gate-cta:hover{background:#1a6fd9}
+
+.lmov{position:fixed;inset:0;z-index:600;background:rgba(0,0,0,0.7);display:none;align-items:flex-end}
+.lmov.open{display:flex}
+.lsheet{background:rgba(10,16,44,0.98);border-radius:20px 20px 0 0;width:100%;padding:20px;max-height:90vh;overflow-y:auto}
+.lstep{display:none}
+.lstep.active{display:block}
+.lfield{margin-bottom:14px}
+.lfield label{font-size:10px;color:#5a7090;display:block;margin-bottom:6px;text-transform:uppercase}
+.lfield input{width:100%;padding:12px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);border-radius:12px;color:#fff;font-size:14px}
+.lfield input:focus{outline:none;border-color:var(--blue)}
+.role-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.role-opt{padding:12px;background:rgba(255,255,255,0.03);border-radius:12px;text-align:center;cursor:pointer;font-size:12px;transition:all 0.2s;border:1px solid transparent}
+.role-opt.active{background:rgba(43,127,255,0.15);border-color:var(--blue)}
+.step-dots{display:flex;justify-content:center;gap:8px;margin:16px 0}
+.sdot{width:8px;height:8px;border-radius:50%;background:#3a5a8a;transition:all 0.3s}
+.sdot.active{background:var(--blue);width:20px;border-radius:4px}
+.pin-box{display:inline-flex;align-items:center;justify-content:center;width:52px;height:64px;background:rgba(43,127,255,0.1);border:2px solid rgba(43,127,255,0.4);border-radius:12px;font-size:28px;color:var(--t1);margin:0 4px}
+
+.burger-item{padding:12px;border-bottom:1px solid rgba(255,255,255,0.05);cursor:pointer;font-size:13px;transition:background 0.2s;display:flex;align-items:center;gap:10px}
+.burger-item:hover{background:rgba(255,255,255,0.02)}
+
+.toast{position:fixed;bottom:100px;left:50%;transform:translateX(-50%);background:rgba(4,6,15,0.95);border:1px solid rgba(43,127,255,0.3);color:#fff;padding:12px 20px;border-radius:12px;font-size:12px;z-index:1000;max-width:90%;text-align:center;pointer-events:none}
+.toast-warning{border-color:rgba(255,107,0,0.3)!important;color:var(--orange)!important}
+.toast-error{border-color:rgba(255,75,107,0.3)!important;color:var(--red)!important}
+.toast-success{border-color:rgba(34,211,165,0.3)!important;color:var(--green)!important}
+
+.offline-queue{position:fixed;bottom:80px;right:16px;width:280px;background:rgba(4,6,15,0.98);border:1px solid rgba(255,255,255,0.1);border-radius:12px;padding:12px;z-index:150;display:none}
+.offline-queue.show{display:block}
+.queue-header{display:flex;justify-content:space-between;align-items:center;font-size:11px;margin-bottom:8px}
+.queue-count{background:var(--orange);color:#fff;padding:2px 6px;border-radius:8px;font-size:9px}
+.queue-sync-btn{width:100%;margin-top:8px;padding:8px;background:var(--blue);border:none;border-radius:8px;color:#fff;font-size:11px;cursor:pointer}
+
+.settings-section{margin-bottom:20px;padding-bottom:16px;border-bottom:1px solid rgba(255,255,255,0.07)}
+.settings-section-title{font-size:9px;color:#3a5a8a;text-transform:uppercase;letter-spacing:0.12em;margin-bottom:12px}
+.settings-row{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-size:12px;color:var(--t2)}
+.settings-val{color:var(--green);font-size:12px}
+
+@media(max-width:380px){
+  .card{border-radius:12px}
+  .tterminal{height:180px}
+  .sfab{bottom:70px;right:12px;width:44px;height:44px;font-size:20px}
+  .lock-time{font-size:48px}
+  .method-grid{grid-template-columns:1fr}
+  .notif-panel{width:90%;right:5%}
+}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+
+<!-- SPLASH -->
+<div class="splash-screen" id="splashScreen">
+  <div class="splash-logo">NXT</div>
+  <div class="splash-loader"></div>
+</div>
+
+<!-- AUTH CONTAINER -->
+<div class="auth-container hidden" id="authContainer">
+  <div class="lock-screen" id="lockScreen">
+    <div class="lock-logo">NXT</div>
+    <div class="lock-time" id="lockTime">00:00</div>
+    <div class="lock-date" id="lockDate">Loading...</div>
+    <button class="unlock-btn" onclick="showUnlockMethods()">🔒 Разблокировать</button>
+  </div>
+  <div class="hidden" id="unlockMethods" style="text-align:center;padding:24px">
+    <div class="lock-logo" style="font-size:32px;margin-bottom:24px">NXT</div>
+    <div class="method-grid">
+      <button class="method-btn" onclick="showPINEntry()"><span class="method-icon">🔢</span><span class="method-label">PIN-код</span></button>
+      <button class="method-btn" id="bioMethod" onclick="authWithBiometric()" disabled><span class="method-icon">👆</span><span class="method-label">Touch ID</span></button>
+    </div>
+    <button class="back-btn" onclick="showLockScreen()">← Назад</button>
+  </div>
+  <div class="pin-entry hidden" id="pinEntry">
+    <div class="pin-prompt">Введите PIN-код</div>
+    <div class="pin-dots" id="pinDots"><div class="pin-dot"></div><div class="pin-dot"></div><div class="pin-dot"></div><div class="pin-dot"></div><div class="pin-dot"></div><div class="pin-dot"></div></div>
+    <div class="pin-error" id="pinError"></div>
+    <div class="pin-keypad">
+      <button class="pin-key" onclick="enterDigit(1)">1</button><button class="pin-key" onclick="enterDigit(2)">2</button><button class="pin-key" onclick="enterDigit(3)">3</button>
+      <button class="pin-key" onclick="enterDigit(4)">4</button><button class="pin-key" onclick="enterDigit(5)">5</button><button class="pin-key" onclick="enterDigit(6)">6</button>
+      <button class="pin-key" onclick="enterDigit(7)">7</button><button class="pin-key" onclick="enterDigit(8)">8</button><button class="pin-key" onclick="enterDigit(9)">9</button>
+      <button class="pin-key pin-key-empty"></button><button class="pin-key" onclick="enterDigit(0)">0</button>
+      <button class="pin-key pin-key-back" onclick="pinBackspace()">⌫</button>
+    </div>
+    <button class="forgot-pin" onclick="forgotPIN()">Забыли PIN?</button>
+    <button class="back-btn" onclick="showUnlockMethods()" style="margin-top:8px">← Назад</button>
+  </div>
+</div>
+
+<!-- SYSTEM STATUS BAR -->
+<div class="system-status-bar" id="systemStatusBar" style="display:none">
+  <div class="status-left"><span id="apiStatusDot" style="font-size:8px;color:var(--green)">●</span><span style="font-size:9px;color:var(--t2)">API</span></div>
+  <div class="status-center"><span class="cost-indicator" id="costIndicator">$0.0000</span><span class="cost-indicator" id="latencyIndicator" style="color:#5a7090">— ms</span></div>
+  <div class="status-right"><span class="mode-badge normal" id="modeBadge">NORMAL</span></div>
+</div>
+
+<!-- TICKER -->
+<div class="ticker-wrap"><div class="ticker-track" id="ticker"></div></div>
+
+<!-- HEADER -->
+<div class="header">
+  <div class="logo"><span>NXT.COACH</span></div>
+  <div class="header-right">
+    <div class="avatars" id="headerAvatars"><div class="av-outline">S</div><div class="av-outline">M</div><div class="av-outline">P</div></div>
+    <div class="icon-btn" onclick="toggleNotifications()">🔔<div class="bell-badge" id="bb" style="display:none">0</div></div>
+    <div class="icon-btn" onclick="openBurger()">☰</div>
+  </div>
+</div>
+
+<!-- AI STRIP -->
+<div class="ai-strip">
+  <div><span style="font-size:9px;color:#5a7090">AI_INDEX </span><span class="ai-num" id="aiNum">9.2</span><span class="ai-delta" id="aiDelta"> +0.3 ▲</span></div>
+  <div class="ai-streak">🔥 <span id="streakDays">14</span>d_streak</div>
+</div>
+
+<!-- NTU INDICATOR -->
+<div class="ntu-indicator" id="ntuIndicator"><span class="ntu-pulse"></span><span id="ntuText">NTU планирует...</span></div>
+
+<!-- OFFLINE BANNER -->
+<div class="offline-banner hidden" id="offlineBanner">⚠️ Офлайн режим. Изменения синхронизируются при подключении.</div>
+
+<!-- NOTIFICATIONS PANEL -->
+<div class="notif-panel" id="notifPanel">
+  <div class="notif-hd"><span class="notif-title">Уведомления</span><button class="notif-clear" onclick="clearNotifications()">Очистить все</button></div>
+  <div id="notifList"><div class="notif-empty">Нет уведомлений</div></div>
+</div>
+
+<!-- PAGE HOME -->
+<div class="page active" id="pg-home">
+  <!-- ЗАДАЧИ (новые внизу) -->
+  <div class="card">
+    <div class="term-bar"><div class="ttitle">tasks.nxt — <span id="tv">$0</span></div><div class="tmeta" id="tm">0 tasks</div></div>
+    <div class="tterminal" id="taskContainer"><div id="tl" class="tasks-list"></div></div>
+    <div class="tinput-row">
+      <input class="tinput" id="ti" placeholder="new task... (приоритет: CRITICAL/HIGH/MEDIUM/LOW $сумма)" onkeydown="if(event.key==='Enter')addTask()">
+      <button class="trun" onclick="addTask()">RUN</button>
+    </div>
+  </div>
+
+  <!-- AI-INDEX ЧАРТ -->
+  <div class="card">
+    <div class="card-hd"><div class="card-lbl">// AI_INDEX.GROWTH</div><div class="period-tabs"><button class="pbtn active" onclick="setPeriod('7d',this)">7d</button><button class="pbtn" onclick="setPeriod('30d',this)">30d</button><button class="pbtn" onclick="setPeriod('90d',this)">90d</button></div></div>
+    <div class="chart-wrap"><canvas id="gc"></canvas></div>
+    <div class="chart-stats"><div class="si"><div class="sv" id="todayVal">—</div><div class="sl">TODAY</div></div><div class="si"><div class="sv" id="wkAvg">—</div><div class="sl">WK AVG</div></div><div class="si"><div class="sv" id="record">—</div><div class="sl">RECORD</div></div><div class="si"><div class="sv" id="profit">—</div><div class="sl">PROFIT</div></div></div>
+  </div>
+
+  <!-- AGENT FEED -->
+  <div class="card">
+    <div class="card-hd"><div class="card-lbl">// AGENT_FEED</div><div class="card-status"><span class="status-pulse"></span><span style="font-size:9px">◉ LIVE</span></div></div>
+    <div class="feed-wrap" id="feedList"></div>
+    <div class="cmd-bar">
+      <div class="cmd-to" id="cmdToBtn" onclick="openChain()">→ Сократ ▾</div>
+      <input class="cmd-input" id="cmdInput" placeholder="команда агенту..." onkeydown="if(event.key==='Enter')sendCommand('home')">
+      <button class="cmd-send" onclick="sendCommand('home')">▶</button>
+    </div>
+  </div>
+</div>
+
+<!-- PAGE COMMAND -->
+<div class="page" id="pg-cmd">
+  <div class="card"><div class="card-hd"><div class="card-lbl">// command_center</div></div>
+    <div class="feed-wrap" id="cmdFeedList" style="max-height:400px"></div>
+    <div class="cmd-bar"><div class="cmd-to" onclick="openChain()">→ <span id="cmdToBtn2">Сократ</span> ▾</div><input class="cmd-input" id="cmdInput2" placeholder="команда агенту..." onkeydown="if(event.key==='Enter')sendCommand('cmd')"><button class="cmd-send" onclick="sendCommand('cmd')">▶</button></div>
+  </div>
+</div>
+
+<!-- PAGE HIERARCHY -->
+<div class="page" id="pg-hier">
+  <div class="card">
+    <div class="card-hd"><div class="card-lbl">// chain_of_command</div></div>
+    <div style="padding:16px">
+      <div class="boss-node" onclick="selectAgent('zeus');showPage('pg-cmd')">
+        <div style="font-size:14px;font-weight:700;color:var(--gold)">👑 Зевс — Главный координатор</div>
+        <div style="font-size:9px;color:var(--gold);margin-top:4px">Управляет всеми агентами</div>
+      </div>
+      <div id="hierarchyAgents"></div>
+    </div>
+  </div>
+</div>
+
+<!-- PAGE AGENTS -->
+<div class="page" id="pg-agents">
+  <div class="card"><div class="card-hd"><div class="card-lbl">// all_agents · <span id="onlineCount">12</span> online</div></div>
+    <div id="allAgentsList" style="padding:0 0 8px"></div>
+  </div>
+</div>
+
+<!-- BOTTOM NAV -->
+<div class="bnav">
+  <div class="bn active" onclick="showPage('pg-home',this)"><div style="font-size:16px">🏠</div><div class="bn-lbl">Главная</div></div>
+  <div class="bn" onclick="showPage('pg-cmd',this)"><div style="font-size:16px">💬</div><div class="bn-lbl">Команды</div></div>
+  <div class="bn" onclick="showPage('pg-hier',this)"><div style="font-size:16px">🏛️</div><div class="bn-lbl">Структура</div></div>
+  <div class="bn" onclick="showPage('pg-agents',this)"><div style="font-size:16px">🤖</div><div class="bn-lbl">Агенты</div></div>
+</div>
+
+<!-- SFAB — СОКРАТ -->
+<button class="sfab" id="sfab" onclick="openSteve()">🎯</button>
+
+<!-- SOCRATES SHEET -->
+<div class="sov" id="sov" onclick="closeSteve()"></div>
+<div class="ssheet" id="ssheet">
+  <div style="display:flex;justify-content:space-between;margin-bottom:16px;align-items:center"><div><div style="font-weight:600;font-size:14px">СОКРАТ</div><div style="font-size:10px;color:var(--green)">AI Mentor · Voice + Text</div></div><button onclick="closeSteve()" style="background:none;border:none;color:#fff;font-size:18px;cursor:pointer">✕</button></div>
+  <div class="smsg" id="steveMsg">Привет! Я Сократ — твой AI-наставник. Нажми кнопку для голосового ввода или напиши вопрос ниже.</div>
+  <div class="voice-wave" id="voiceWave" style="display:none"><div class="voice-bar"></div><div class="voice-bar"></div><div class="voice-bar"></div><div class="voice-bar"></div><div class="voice-bar"></div><div class="voice-bar"></div></div>
+  <button class="smicbtn" id="smicbtn" onclick="toggleVoice()">🎙️ Нажми для голосового ввода</button>
+  <div style="display:flex;gap:8px;margin-top:8px"><input id="steveInput" style="flex:1;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);border-radius:10px;padding:8px 12px;color:#fff;font-size:12px" placeholder="Написать Сократу..."><button onclick="sendToSocrates()" style="background:var(--orange);border:none;border-radius:10px;padding:8px 14px;color:#fff;cursor:pointer">↗</button></div>
+  <div style="font-size:9px;color:#3a5a8a;text-align:center;margin-top:8px">NXT.COACH · AI Mentor</div>
+</div>
+
+<!-- OFFLINE QUEUE -->
+<div class="offline-queue" id="offlineQueue"><div class="queue-header"><span>📤 Офлайн очередь</span><span class="queue-count" id="queueCount">0</span></div><div id="queueList" style="max-height:100px;overflow-y:auto;font-size:10px;color:var(--t2)"></div><button class="queue-sync-btn" onclick="forceSync()">Синхронизировать</button></div>
+
+<!-- SETTINGS MODAL -->
+<div class="mov" id="settingsModal" onclick="if(event.target===this)closeSettings()">
+  <div class="modal"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px"><span style="font-weight:600;font-size:16px">⚙️ SETTINGS</span><button onclick="closeSettings()" style="background:none;border:none;color:#fff;font-size:18px;cursor:pointer">✕</button></div>
+    <div class="settings-section"><div class="settings-section-title">Тариф NXT.COACH</div>
+      <div class="mf"><label>План подписки</label><select id="subPlan" onchange="saveSetting('subPlan',this.value)"><option value="free">Базовый (9) — $0</option><option value="voice">Голосовой (19) — $19/мес</option><option value="manager">Менеджер (49) — $49/мес</option><option value="boss">Босс (99) — $99/мес</option><option value="owner">Владелец (149) — $149/мес</option></select></div>
+    </div>
+    <div class="settings-section"><div class="settings-section-title">Статистика</div>
+      <div class="settings-row"><span>API вызовы</span><span class="settings-val" id="statApiCalls">0</span></div>
+      <div class="settings-row"><span>Cache hit rate</span><span class="settings-val" id="statCacheHit">0%</span></div>
+      <div class="settings-row"><span>Общая стоимость</span><span class="settings-val" id="statTotalCost">$0.00</span></div>
+      <div class="settings-row"><span>Активных задач</span><span class="settings-val" id="statTasksCount">0</span></div>
+    </div>
+    <div class="mbtns"><button class="vbtn vbtn-ghost" onclick="exportData()">📤 Экспорт</button><button class="vbtn vbtn-red" onclick="confirmLogout()">🚪 Выход</button></div>
+  </div>
+</div>
+
+<!-- CHAIN MODAL -->
+<div class="chain-modal" id="chainModal" onclick="if(event.target===this)closeChain()"><div class="chain-sheet"><div style="font-size:10px;color:#5a7090;margin-bottom:12px;text-transform:uppercase">// select_agent</div><div id="chainList"></div><button onclick="closeChain()" style="width:100%;margin-top:8px;padding:10px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);border-radius:10px;color:var(--t2);cursor:pointer">Отмена</button></div></div>
+
+<!-- GATE OVERLAY -->
+<div class="gate-overlay" id="gateOverlay"><div class="gate-card"><div style="font-size:40px;font-weight:800;background:linear-gradient(135deg,var(--blue),var(--orange));-webkit-background-clip:text;-webkit-text-fill-color:transparent">NXT</div><div style="font-size:12px;margin-bottom:6px;color:var(--t2)">AI Mentor for Professionals</div><div style="font-size:10px;color:#5a7090;margin-bottom:24px">v3.0 · Клио · AI-Index</div><button class="gate-cta" onclick="startRegistration()">Get Free Access →</button><button onclick="gateLater()" style="margin-top:12px;background:none;border:none;color:#5a7090;font-size:10px;cursor:pointer;display:block;width:100%">Later — explore first</button></div></div>
+
+<!-- LOGIN MODAL -->
+<div class="lmov" id="loginModal" onclick="if(event.target===this)closeLogin()"><div class="lsheet"><div class="step-dots"><div class="sdot active" id="sd0"></div><div class="sdot" id="sd1"></div><div class="sdot" id="sd2"></div></div>
+  <div class="lstep active" id="step-auth"><div style="font-size:14px;margin-bottom:16px;font-weight:600">// sign_in.nxt</div><div class="lfield"><label>WhatsApp или Email</label><input type="text" id="authContact" placeholder="+7 900 000 00 00"></div><button class="vbtn vbtn-blue" style="width:100%;margin-top:8px" onclick="goToStep('profile')">Continue →</button></div>
+  <div class="lstep" id="step-profile"><div style="font-size:14px;margin-bottom:16px;font-weight:600">// profile.setup</div><div class="lfield"><label>Имя</label><input type="text" id="userName" placeholder="Иван Петров"></div><div class="lfield"><label>Должность</label><input type="text" id="userRole" placeholder="Логист / Менеджер"></div><div class="lfield"><label>Компания</label><input type="text" id="userCompany" placeholder="NXT Team"></div><div class="lfield"><label>Уровень доступа</label><div class="role-grid"><div class="role-opt active" onclick="selectRole(this,'owner')">👑 Owner</div><div class="role-opt" onclick="selectRole(this,'clevel')">🏢 C-Level</div><div class="role-opt" onclick="selectRole(this,'depthead')">👥 Dept Head</div><div class="role-opt" onclick="selectRole(this,'staff')">👤 Staff</div></div></div><button class="vbtn vbtn-blue" style="width:100%;margin-top:8px" onclick="goToStep('pin')">Continue →</button></div>
+  <div class="lstep" id="step-pin"><div style="font-size:14px;margin-bottom:8px;font-weight:600">// access.pin</div><div style="font-size:12px;color:var(--t2);margin-bottom:8px">Ваш PIN для входа. Сохраните его!</div><div style="text-align:center;margin:20px 0" id="pinDisplay"></div><div style="background:rgba(255,107,0,0.1);border:1px solid rgba(255,107,0,0.3);border-radius:10px;padding:10px;font-size:10px;color:var(--orange);margin-bottom:16px;text-align:center">⚠️ PIN отображается только один раз. Запишите его.</div><button class="vbtn vbtn-green" style="width:100%" onclick="completeRegistration()">Войти в NXT →</button></div>
+</div></div>
+
+<!-- BURGER MENU -->
+<div class="mov" id="burgerModal" onclick="if(event.target===this)closeBurger()"><div class="modal" style="max-width:280px"><div style="display:flex;justify-content:space-between;margin-bottom:16px;align-items:center"><span style="font-weight:600">📱 MENU</span><button onclick="closeBurger()" style="background:none;border:none;color:#fff;font-size:18px;cursor:pointer">✕</button></div><div id="userBurgerInfo" style="padding:10px;background:rgba(255,255,255,0.03);border-radius:10px;margin-bottom:12px;font-size:11px;color:var(--t2)">Гость</div>
+  <div class="burger-item" onclick="closeBurger();showLockScreen()">🔐 Заблокировать</div><div class="burger-item" onclick="closeBurger();openSettings()">⚙️ Настройки</div><div class="burger-item" onclick="closeBurger();showPage('pg-hier')">🏛️ Структура</div><div class="burger-item" onclick="closeBurger();openSteve()">🎯 Сократ AI</div><div class="burger-item" onclick="closeBurger();showAuditLog()">📋 Audit Log</div><div class="burger-item" onclick="closeBurger();exportData()">📤 Экспорт данных</div><div class="burger-item" style="color:var(--red);border-top:1px solid rgba(255,75,107,0.3);margin-top:8px" onclick="confirmLogout()">🚪 Выход</div>
+</div></div>
+
+<!-- AUDIT MODAL -->
+<div class="mov" id="auditModal" onclick="if(event.target===this)closeAudit()"><div class="modal" style="max-width:380px"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px"><span style="font-weight:600;font-size:15px">📋 AUDIT LOG</span><button onclick="closeAudit()" style="background:none;border:none;color:#fff;font-size:18px;cursor:pointer">✕</button></div><div id="auditLogList" style="max-height:400px;overflow-y:auto"></div></div></div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════
+// NXT.COACH v3.0 — AI Mentor for Professionals
+// Агенты: Зевс, Геракл, Плутос, Цербер, Фемида, Гермес, Афина,
+//         Афродита, Гефест, Матрикс, Сократ, КЛИО (новый)
+// ═══════════════════════════════════════════════════════════════
+
+// ── ВСЕ АГЕНТЫ (12, включая КЛИО) ───────────────────────────────
+const AGENTS = [
+  { id: 'zeus', name: 'Зевс', fullName: 'Зевс (Zeus)', role: 'Главный координатор', title: 'Верховный координатор', emoji: '👑', color: '#f4c430', desc: 'Управляет всеми агентами' },
+  { id: 'heracles', name: 'Геракл', fullName: 'Геракл (Heracles)', role: 'AI Executive', title: 'Исполнитель критических задач', emoji: '💪', color: '#f4c430', desc: 'Сложные задачи' },
+  { id: 'plutus', name: 'Плутос', fullName: 'Плутос (Plutus)', role: 'AI CFO', title: 'Финансовый директор', emoji: '💰', color: '#22d3a5', desc: 'Финансы и метрики' },
+  { id: 'cerberus', name: 'Цербер', fullName: 'Цербер (Cerberus)', role: 'AI Security', title: 'Главный по безопасности', emoji: '🔒', color: '#ff4b6b', desc: 'Безопасность' },
+  { id: 'themis', name: 'Фемида', fullName: 'Фемида (Themis)', role: 'AI Lawyer', title: 'Юридический директор', emoji: '⚖️', color: '#9b6dff', desc: 'Контракты и риски' },
+  { id: 'hermes', name: 'Гермес', fullName: 'Гермес (Hermes)', role: 'AI COO', title: 'Операционный директор', emoji: '⚙️', color: '#2b7fff', desc: 'Операции и процессы' },
+  { id: 'athena', name: 'Афина', fullName: 'Афина (Athena)', role: 'AI Analyst', title: 'Аналитик данных', emoji: '📊', color: '#2b7fff', desc: 'Аналитика и инсайты' },
+  { id: 'aphrodite', name: 'Афродита', fullName: 'Афродита (Aphrodite)', role: 'AI Marketing', title: 'Специалист по маркетингу', emoji: '📣', color: '#ff6b00', desc: 'Маркетинг и рост' },
+  { id: 'hephaestus', name: 'Гефест', fullName: 'Гефест (Hephaestus)', role: 'AI Engineer', title: 'Инженер процессов', emoji: '🔧', color: '#2b7fff', desc: 'Техника и автоматизация' },
+  { id: 'matrix', name: 'Матрикс', fullName: 'Матрикс (Matrix)', role: 'AI Archivist', title: 'Хранитель памяти', emoji: '🗂️', color: '#8a9ab8', desc: 'Память и знания' },
+  { id: 'socrates', name: 'Сократ', fullName: 'Сократ (Socrates)', role: 'AI Mentor', title: 'Наставник', emoji: '🎯', color: '#ff6b00', desc: 'Обучение', hasVoice: true },
+  { id: 'clio', name: 'Клио', fullName: 'Клио (Clio)', role: 'Хранительница истории', title: 'Персональная память', emoji: '📜', color: '#48cae4', desc: 'Помнит клиентов, поставщиков, предпочтения' }
+];
+
+const AGENT_PROMPTS = {
+  zeus: 'Ты Зевс — Главный координатор. Отвечай решительно, авторитетно.',
+  heracles: 'Ты Геракл — AI Executive. Отвечай сильно, решительно.',
+  plutus: 'Ты Плутос — AI CFO. Отвечай точно, с цифрами.',
+  cerberus: 'Ты Цербер — AI Security. Отвечай бдительно, кратко.',
+  themis: 'Ты Фемида — AI Lawyer. Отвечай юридически точно.',
+  hermes: 'Ты Гермес — AI COO. Отвечай оперативно про задачи и сроки.',
+  athena: 'Ты Афина — AI Analyst. Отвечай аналитично с данными.',
+  aphrodite: 'Ты Афродита — AI Marketing. Отвечай креативно.',
+  hephaestus: 'Ты Гефест — AI Engineer. Отвечай технически.',
+  matrix: 'Ты Матрикс — AI Archivist. Отвечай системно.',
+  socrates: 'Ты Сократ — AI Mentor. Отвечай мудро, тепло, мотивирующе.',
+  clio: 'Ты Клио — Хранительница истории. Помнишь всех клиентов, поставщиков, предпочтения и историю заказов. Отвечай точно, ссылаясь на прошлый опыт.'
+};
+
+// ── СТЕЙТ ────────────────────────────────────────────────────────
+const State = {
+  user: null, isOnline: navigator.onLine, isLocked: true, selectedAgent: AGENTS.find(a => a.id === 'socrates'),
+  tasks: [], feed: [], notifications: [], auditLog: [], offlineQueue: [],
+  settings: { subPlan: 'free' },
+  metrics: { apiCalls: 0, cacheHits: 0, totalCost: 0 },
+  cache: new Map(), lockTimer: null,
+
+  save(key, val) { try { localStorage.setItem('nxt30_' + key, JSON.stringify(val)); } catch(e) {} },
+  load(key, def = null) { try { const v = localStorage.getItem('nxt30_' + key); return v !== null ? JSON.parse(v) : def; } catch(e) { return def; } },
+
+  init() {
+    this.tasks = this.load('tasks', getDefaultTasks());
+    this.feed = this.load('feed', []);
+    this.settings = this.load('settings', this.settings);
+    this.offlineQueue = this.load('offline_queue', []);
+    this.auditLog = this.load('audit_log', []);
+    this.notifications = this.load('notifications', getDefaultNotifications());
+    this.user = this.load('user', null);
+    this.metrics = this.load('metrics', this.metrics);
+    window.addEventListener('online', () => { this.isOnline = true; updateConnectionUI(); processOfflineQueue(); });
+    window.addEventListener('offline', () => { this.isOnline = false; updateConnectionUI(); });
+    this.resetLockTimer();
+    ['click', 'keypress', 'touchstart'].forEach(e => document.addEventListener(e, () => this.resetLockTimer(), { passive: true }));
+    if (this.user) { unlock(); } else { hideSplash(); showGate(); }
+  },
+
+  resetLockTimer() {
+    if (this.lockTimer) clearTimeout(this.lockTimer);
+    if (!this.isLocked) this.lockTimer = setTimeout(() => { if (!this.isLocked) { this.isLocked = true; showLockScreen(); } }, 300000);
+  },
+
+  addAudit(action, actor = 'system', target = '') {
+    const entry = { id: Date.now(), ts: new Date().toLocaleTimeString('ru-RU'), date: new Date().toLocaleDateString('ru-RU'), action, actor, target };
+    this.auditLog.unshift(entry);
+    if (this.auditLog.length > 200) this.auditLog = this.auditLog.slice(0, 200);
+    this.save('audit_log', this.auditLog);
+  },
+
+  addNotification(text, ico = '🔔') {
+    const n = { id: Date.now(), text, ico, time: new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }), read: false };
+    this.notifications.unshift(n);
+    if (this.notifications.length > 50) this.notifications = this.notifications.slice(0, 50);
+    this.save('notifications', this.notifications);
+    updateBellBadge();
+    renderNotifications();
+  }
+};
+
+function getDefaultTasks() {
+  return [
+    { id: 't1', title: 'API Migration Q4', done: false, value: 1200, prio: 'CRITICAL', updatedAt: Date.now() },
+    { id: 't2', title: 'Investor Deck v3', done: false, value: 800, prio: 'HIGH', updatedAt: Date.now() },
+    { id: 't3', title: 'Q3 Financial Report', done: false, value: 600, prio: 'HIGH', updatedAt: Date.now() },
+    { id: 't4', title: 'Team Sync Meeting', done: false, value: 400, prio: 'MEDIUM', updatedAt: Date.now() },
+    { id: 't5', title: 'Update Documentation', done: true, value: 200, prio: 'LOW', updatedAt: Date.now() }
+  ];
+}
+
+function getDefaultNotifications() {
+  return [
+    { id: 1, text: 'Сократ: Новый модуль по AI-грамотности', ico: '🎯', time: '12:34', read: false },
+    { id: 2, text: 'Афина: AI-Index вырос до 9.2', ico: '📊', time: '11:20', read: false },
+    { id: 3, text: 'Клио: Напоминаю, у вас 3 активных заказа', ico: '📜', time: '09:15', read: true }
+  ];
+}
+
+// ── ЗАДАЧИ (НОВЫЕ ВНИЗУ) ─────────────────────────────────────────
+function renderTasks() {
+  const el = document.getElementById('tl');
+  if (!el) return;
+  let total = 0;
+  // Отображаем задачи в обычном порядке (сверху старые, снизу новые)
+  // Но контейнер .tterminal имеет flex-direction: column-reverse,
+  // поэтому визуально новые задачи будут внизу
+  el.innerHTML = State.tasks.map((t, i) => {
+    const v = parseInt(t.value) || 0;
+    if (!t.done) total += v;
+    return `<div class="tline ${t.done ? 'done' : ''}" onclick="toggleTask('${t.id}')">
+      <span class="tln">${String(i + 1).padStart(2, '0')}</span>
+      <span class="tsym">${t.done ? '✓' : '•'}</span>
+      <span class="tkw ${t.prio}">${t.prio}</span>
+      <span style="flex:1;font-size:11px;color:var(--t2)">${escHtml(t.title)}</span>
+      ${!t.done ? `<span class="ttag">$${v.toLocaleString()}</span>` : '<span class="tdone">✓ done</span>'}
+    </div>`;
+  }).join('');
+  document.getElementById('tv').textContent = '$' + total.toLocaleString();
+  document.getElementById('tm').textContent = State.tasks.length + ' tasks';
+  document.getElementById('statTasksCount').textContent = State.tasks.length;
+}
+
+function addTask() {
+  const inp = document.getElementById('ti');
+  let title = inp.value.trim();
+  if (!title) return;
+  inp.value = '';
+  let prio = 'MEDIUM', value = 0;
+  const pm = title.match(/\b(CRITICAL|HIGH|MEDIUM|LOW)\b/i);
+  if (pm) { prio = pm[1].toUpperCase(); title = title.replace(pm[0], '').trim(); }
+  const vm = title.match(/\$(\d+)/);
+  if (vm) { value = parseInt(vm[1]); title = title.replace(vm[0], '').trim(); }
+  const task = { id: 't_' + Date.now(), title, done: false, value, prio, updatedAt: Date.now() };
+  // Новая задача добавляется в КОНЕЦ массива (снизу)
+  State.tasks.push(task);
+  State.save('tasks', State.tasks);
+  renderTasks();
+  State.addAudit('Задача добавлена: ' + title, State.user?.name || 'guest');
+  State.addNotification(`Новая задача: ${title}`, '📋');
+}
+
+function toggleTask(id) {
+  const t = State.tasks.find(t => t.id === id);
+  if (!t) return;
+  t.done = !t.done;
+  State.save('tasks', State.tasks);
+  renderTasks();
+  if (t.done) State.addNotification('Задача выполнена: ' + t.title, '✅');
+}
+
+// ── ФИД ──────────────────────────────────────────────────────────
+function addToFeed(item) {
+  State.feed.unshift(item);
+  if (State.feed.length > 100) State.feed = State.feed.slice(0, 100);
+  State.save('feed', State.feed.slice(0, 50));
+  renderFeed();
+}
+
+function removeFromFeed(id) {
+  State.feed = State.feed.filter(f => f.id !== id);
+  renderFeed();
+}
+
+function renderFeed() {
+  const lists = ['feedList', 'cmdFeedList'];
+  lists.forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    if (State.feed.length === 0) {
+      el.innerHTML = '<div style="padding:20px;text-align:center;font-size:11px;color:#3a5a8a">Нет сообщений. Отправь команду агенту ↓</div>';
+      return;
+    }
+    el.innerHTML = State.feed.slice(0, 30).map(f => `
+      <div class="feed-item ${f.pending ? 'pending' : ''}">
+        <div class="feed-from">${f.ico}</div>
+        <div class="feed-body">
+          <div class="feed-meta">
+            <span class="feed-sender">${escHtml(f.sender)}</span>
+            <span style="color:#3a5a8a">→</span>
+            <span class="feed-to" style="color:${f.toC || '#2b7fff'}">${escHtml(f.to)}</span>
+            <span class="feed-time">${f.time}</span>
+            ${f.cost ? `<span class="feed-meta-tag">${f.cost}</span>` : ''}
+            ${f.provider && f.provider !== 'fallback' ? `<span class="feed-meta-tag">${f.provider}</span>` : ''}
+          </div>
+          <div class="feed-msg">${escHtml(f.msg)}</div>
+        </div>
+      </div>`).join('');
+  });
+}
+
+// ── API КЛИЕНТ (симуляция для демо) ──────────────────────────────
+const API = {
+  async call(agentId, messages) {
+    State.metrics.apiCalls++;
+    updateStatsDisplay();
+    await new Promise(r => setTimeout(r, 500));
+    const lastMsg = messages[messages.length - 1]?.content || '';
+    let response = '';
+    if (agentId === 'clio') {
+      response = `📜 Клио: Я помню, что ваш последний заказ был на сумму $1,200. У вас 3 активных задачи. Хотите, напомню детали?`;
+    } else if (agentId === 'socrates') {
+      response = `🎯 Сократ: Отличный вопрос! ${lastMsg.slice(0, 50)}... Рекомендую использовать AI-инструменты для автоматизации. Хотите, разберём детали?`;
+    } else {
+      response = `🤖 ${AGENTS.find(a => a.id === agentId)?.name || agentId}: Получил запрос. Обрабатываю...`;
+    }
+    return { output: response, tokens: 100, provider: 'demo' };
+  }
+};
+
+async function sendCommand(src) {
+  const inputId = src === 'home' ? 'cmdInput' : 'cmdInput2';
+  const inp = document.getElementById(inputId);
+  const msg = inp.value.trim();
+  if (!msg) return;
+  inp.value = '';
+  const agent = State.selectedAgent;
+  const now = new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+  const tempId = 'tmp_' + Date.now();
+  addToFeed({ id: tempId, ico: '👤', sender: State.user?.name || 'You', to: `${agent.fullName} (${agent.role})`, toC: agent.color, msg, time: now, pending: true });
+  State.addAudit(`Команда → ${agent.name}: ${msg.slice(0, 50)}`, State.user?.name || 'guest', agent.name);
+  if (!State.isOnline) {
+    removeFromFeed(tempId);
+    addToFeed({ ico: agent.emoji, sender: `${agent.fullName} (${agent.role})`, to: State.user?.name || 'You', toC: agent.color, msg: '📥 Сохранено в офлайн-очередь.', time: now, provider: 'offline' });
+    return;
+  }
+  try {
+    showNTUIndicator('executing');
+    const result = await API.call(agent.id, [{ role: 'system', content: AGENT_PROMPTS[agent.id] }, { role: 'user', content: msg }]);
+    hideNTUIndicator();
+    removeFromFeed(tempId);
+    addToFeed({ ico: agent.emoji, sender: `${agent.fullName} (${agent.role})`, to: State.user?.name || 'You', toC: agent.color, msg: result.output, time: now, provider: result.provider });
+  } catch(e) {
+    hideNTUIndicator();
+    removeFromFeed(tempId);
+    addToFeed({ ico: '⚠️', sender: 'Система', to: State.user?.name || 'You', toC: '#ff4b6b', msg: 'Ошибка: ' + e.message, time: now });
+  }
+}
+
+// ── АГЕНТЫ UI ────────────────────────────────────────────────────
+function renderAgents() {
+  const list = document.getElementById('allAgentsList');
+  if (list) {
+    list.innerHTML = AGENTS.map(a => `
+      <div class="agent-row" onclick="selectAgent('${a.id}');showPage('pg-cmd')">
+        <div class="agent-ico" style="background:${a.color}20;border:1px solid ${a.color}40">${a.emoji}</div>
+        <div class="agent-info">
+          <div class="agent-name">${a.fullName} · ${a.role}</div>
+          <div class="agent-task">${a.title}: ${a.desc}</div>
+        </div>
+        <div class="agent-status online">ONLINE</div>
+      </div>`).join('');
+  }
+  renderHierarchy();
+}
+
+function renderHierarchy() {
+  const el = document.getElementById('hierarchyAgents');
+  if (!el) return;
+  el.innerHTML = AGENTS.filter(a => a.id !== 'zeus').map(a => `
+    <div class="agent-row" onclick="selectAgent('${a.id}');showPage('pg-cmd')">
+      <div class="agent-ico" style="background:${a.color}20">${a.emoji}</div>
+      <div class="agent-info">
+        <div class="agent-name">${a.fullName} · ${a.role}</div>
+        <div class="agent-task">${a.title}</div>
+      </div>
+      <div class="agent-status online">ONLINE</div>
+    </div>`).join('');
+}
+
+function selectAgent(id) {
+  State.selectedAgent = AGENTS.find(a => a.id === id) || AGENTS[0];
+  document.getElementById('cmdToBtn').innerHTML = `→ ${State.selectedAgent.fullName} (${State.selectedAgent.role}) ▾`;
+  document.getElementById('cmdToBtn2').textContent = `${State.selectedAgent.fullName} (${State.selectedAgent.role})`;
+}
+
+function openChain() {
+  document.getElementById('chainList').innerHTML = AGENTS.map(a => `
+    <div class="chain-opt" onclick="selectAgent('${a.id}');closeChain();showPage('pg-cmd')">
+      <div class="chain-agent-ico" style="background:${a.color}20">${a.emoji}</div>
+      <div class="chain-agent-info">
+        <div class="chain-agent-name">${a.fullName} · ${a.role}</div>
+        <div class="chain-agent-role">${a.title}</div>
+      </div>
+    </div>`).join('');
+  document.getElementById('chainModal').classList.add('open');
+}
+
+function closeChain() { document.getElementById('chainModal').classList.remove('open'); }
+
+// ── ЧАРТ ─────────────────────────────────────────────────────────
+const CHART_DATA = { '7d': { labels: ['28 МАР', '29', '30', '31', '1 АПР', '2', '3'], data: [6.8, 7.1, 7.0, 7.4, 7.2, 7.8, 9.2] }, '30d': { labels: ['Нед 1', 'Нед 2', 'Нед 3', 'Нед 4'], data: [5.9, 6.8, 7.6, 9.2] }, '90d': { labels: ['Янв', 'Фев', 'Мар'], data: [4.2, 6.1, 9.2] } };
+let currentPeriod = '7d';
+let _chart = null;
+
+function initChart() {
+  const ctx = document.getElementById('gc');
+  if (!ctx) return;
+  const d = CHART_DATA[currentPeriod];
+  _chart = new Chart(ctx, {
+    type: 'line',
+    data: { labels: d.labels, datasets: [{ label: 'AI-Index', data: d.data, borderColor: '#2b7fff', borderWidth: 2, fill: true, backgroundColor: (c) => { const g = c.chart.ctx.createLinearGradient(0, 0, 0, 150); g.addColorStop(0, 'rgba(43,127,255,0.35)'); g.addColorStop(1, 'rgba(43,127,255,0)'); return g; }, tension: 0.4, pointRadius: 4, pointBackgroundColor: '#2b7fff', pointBorderColor: 'rgba(4,6,15,0.8)', pointBorderWidth: 1.5 }] },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false }, tooltip: { backgroundColor: 'rgba(10,16,44,0.95)', borderColor: 'rgba(43,127,255,0.3)', borderWidth: 1 } }, scales: { y: { min: 0, max: 10, grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#5a7090', font: { size: 9 } } }, x: { grid: { display: false }, ticks: { color: '#5a7090', font: { size: 8 } } } } }
+  });
+  updateChartStats(d.data);
+}
+
+function setPeriod(p, btn) {
+  currentPeriod = p;
+  document.querySelectorAll('.pbtn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  if (!_chart) return;
+  const d = CHART_DATA[p];
+  _chart.data.labels = d.labels;
+  _chart.data.datasets[0].data = d.data;
+  _chart.update();
+  updateChartStats(d.data);
+}
+
+function updateChartStats(data) {
+  const last = data[data.length - 1];
+  const avg = (data.reduce((s, v) => s + v, 0) / data.length).toFixed(1);
+  const max = Math.max(...data).toFixed(1);
+  const profit = Math.round(last * 4500);
+  document.getElementById('todayVal').textContent = last.toFixed(1);
+  document.getElementById('wkAvg').textContent = avg;
+  document.getElementById('record').textContent = max;
+  document.getElementById('profit').textContent = '$' + profit.toLocaleString();
+}
+
+// ── НАСТРОЙКИ ────────────────────────────────────────────────────
+function loadSettingsUI() {
+  document.getElementById('subPlan').value = State.settings.subPlan || 'free';
+  updateStatsDisplay();
+}
+function saveSetting(key, val) { State.settings[key] = val; State.save('settings', State.settings); }
+function updateStatsDisplay() {
+  const total = State.metrics.apiCalls + (State.metrics.cacheHits || 0);
+  const hitRate = total > 0 ? Math.round((State.metrics.cacheHits || 0) / total * 100) : 0;
+  document.getElementById('statApiCalls').textContent = State.metrics.apiCalls;
+  document.getElementById('statCacheHit').textContent = hitRate + '%';
+  document.getElementById('statTotalCost').textContent = '$' + (State.metrics.totalCost || 0).toFixed(4);
+}
+function exportData() {
+  const data = { user: State.user, tasks: State.tasks, feed: State.feed.slice(0, 50), auditLog: State.auditLog.slice(0, 100), metrics: State.metrics, version: '3.0' };
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url; a.download = 'nxt_export_' + Date.now() + '.json'; a.click(); URL.revokeObjectURL(url);
+  showToast('📤 Экспорт сохранён', 'success');
+}
+
+// ── УВЕДОМЛЕНИЯ ──────────────────────────────────────────────────
+function toggleNotifications() { document.getElementById('notifPanel').classList.toggle('open'); }
+function clearNotifications() { State.notifications = []; State.save('notifications', []); updateBellBadge(); renderNotifications(); }
+function renderNotifications() {
+  const el = document.getElementById('notifList');
+  if (!el) return;
+  if (!State.notifications.length) { el.innerHTML = '<div class="notif-empty">Нет уведомлений</div>'; return; }
+  el.innerHTML = State.notifications.map(n => `<div class="notif-item ${n.read ? '' : 'unread'}"><div class="notif-ico">${n.ico}</div><div class="notif-body"><div class="notif-text">${escHtml(n.text)}</div><div class="notif-time">${n.time}</div></div></div>`).join('');
+}
+function updateBellBadge() { const c = State.notifications.filter(n => !n.read).length; const bb = document.getElementById('bb'); if (c > 0) { bb.textContent = c; bb.style.display = 'flex'; } else { bb.style.display = 'none'; } }
+
+// ── АУДИТ ────────────────────────────────────────────────────────
+function showAuditLog() {
+  const el = document.getElementById('auditLogList');
+  if (!el) return;
+  if (!State.auditLog.length) { el.innerHTML = '<div style="padding:20px;text-align:center;font-size:12px;color:#3a5a8a">Лог пуст</div>'; }
+  else { el.innerHTML = State.auditLog.map(e => `<div class="audit-item"><div class="audit-time">${e.date} ${e.ts}</div><div class="audit-action"><span class="audit-actor">${escHtml(e.actor)}</span>${e.target ? ' → <span class="audit-target">' + escHtml(e.target) + '</span>' : ''} — ${escHtml(e.action)}</div></div>`).join(''); }
+  document.getElementById('auditModal').classList.add('open');
+}
+function closeAudit() { document.getElementById('auditModal').classList.remove('open'); }
+
+// ── AUTH ─────────────────────────────────────────────────────────
+let _pinBuffer = '', _tempPIN = '', _selectedRole = 'owner';
+function generatePIN() { const arr = new Uint8Array(6); crypto.getRandomValues(arr); return Array.from(arr).map(b => b % 10).join(''); }
+function hashPIN(pin) { let h = 5381; for (let i = 0; i < pin.length; i++) h = ((h << 5) + h) ^ pin.charCodeAt(i); return (h >>> 0).toString(16); }
+function showGate() { document.getElementById('gateOverlay').classList.remove('hidden'); }
+function gateLater() { document.getElementById('gateOverlay').classList.add('hidden'); State.user = { name: 'Гость', role: 'guest', accessRole: 'staff', id: 'guest_' + Date.now() }; State.save('user', State.user); unlock(); }
+function startRegistration() { document.getElementById('gateOverlay').classList.add('hidden'); openLogin(); }
+function openLogin() { document.getElementById('loginModal').classList.add('open'); }
+function closeLogin() { document.getElementById('loginModal').classList.remove('open'); }
+function goToStep(step) {
+  document.querySelectorAll('.lstep').forEach(s => s.classList.remove('active'));
+  document.getElementById('step-' + step).classList.add('active');
+  const steps = ['auth', 'profile', 'pin']; const idx = steps.indexOf(step);
+  document.querySelectorAll('.sdot').forEach((d, i) => d.classList.toggle('active', i <= idx));
+  if (step === 'pin') { _tempPIN = generatePIN(); document.getElementById('pinDisplay').innerHTML = _tempPIN.split('').map(d => `<span class="pin-box">${d}</span>`).join(''); }
+}
+function selectRole(el, role) { document.querySelectorAll('.role-opt').forEach(r => r.classList.remove('active')); el.classList.add('active'); _selectedRole = role; }
+function completeRegistration() {
+  const name = document.getElementById('userName').value.trim() || 'Пользователь';
+  const role = document.getElementById('userRole').value.trim() || 'Менеджер';
+  const company = document.getElementById('userCompany').value.trim() || 'NXT Team';
+  const user = { id: 'usr_' + Date.now(), name, role, company, accessRole: _selectedRole, createdAt: Date.now(), pinHash: hashPIN(_tempPIN) };
+  State.user = user; State.save('user', user); State.addAudit('Регистрация', name, company); closeLogin(); unlock(); showToast('✅ Добро пожаловать, ' + name + '! PIN: ' + _tempPIN, 'success');
+}
+function showLockScreen() {
+  State.isLocked = true; document.getElementById('authContainer').classList.remove('hidden'); document.getElementById('lockScreen').classList.remove('hidden');
+  document.getElementById('unlockMethods').classList.add('hidden'); document.getElementById('pinEntry').classList.add('hidden'); _pinBuffer = '';
+}
+function showUnlockMethods() { document.getElementById('lockScreen').classList.add('hidden'); document.getElementById('unlockMethods').classList.remove('hidden'); }
+function showPINEntry() { document.getElementById('unlockMethods').classList.add('hidden'); document.getElementById('pinEntry').classList.remove('hidden'); _pinBuffer = ''; updatePINDots(); }
+function enterDigit(d) { if (_pinBuffer.length >= 6) return; _pinBuffer += d; updatePINDots(); if (_pinBuffer.length === 6) setTimeout(submitPIN, 100); }
+function pinBackspace() { _pinBuffer = _pinBuffer.slice(0, -1); updatePINDots(); document.getElementById('pinError').textContent = ''; }
+function updatePINDots() { document.querySelectorAll('#pinDots .pin-dot').forEach((d, i) => { d.classList.toggle('filled', i < _pinBuffer.length); d.classList.remove('error'); }); }
+function submitPIN() {
+  if (!State.user) { showToast('Сначала зарегистрируйтесь', 'error'); return; }
+  if (hashPIN(_pinBuffer) === State.user.pinHash) { State.addAudit('Вход по PIN', State.user.name); unlock(); }
+  else { document.getElementById('pinError').textContent = 'Неверный PIN'; document.querySelectorAll('#pinDots .pin-dot').forEach(d => d.classList.add('error')); _pinBuffer = ''; setTimeout(updatePINDots, 600); }
+}
+function forgotPIN() { if (confirm('Сбросить PIN? Придётся пройти регистрацию заново.')) { State.user = null; State.save('user', null); showLockScreen(); showGate(); } }
+function authWithBiometric() { showToast('Биометрия не настроена', 'warning'); }
+function unlock() { State.isLocked = false; document.getElementById('authContainer').classList.add('hidden'); document.getElementById('systemStatusBar').style.display = 'flex'; hideSplash(); initUI(); State.resetLockTimer(); State.addAudit('Разблокировка', State.user?.name || 'guest'); }
+function hideSplash() { const s = document.getElementById('splashScreen'); s.style.opacity = '0'; setTimeout(() => s.classList.add('hidden'), 500); }
+function confirmLogout() { if (confirm('Выйти из NXT?')) logout(); }
+function logout() { State.addAudit('Выход', State.user?.name || 'guest'); closeBurger(); closeSettings(); State.user = null; State.save('user', null); showLockScreen(); document.getElementById('systemStatusBar').style.display = 'none'; showGate(); }
+function openSettings() { document.getElementById('settingsModal').classList.add('open'); updateStatsDisplay(); }
+function closeSettings() { document.getElementById('settingsModal').classList.remove('open'); }
+function openBurger() { document.getElementById('burgerModal').classList.add('open'); }
+function closeBurger() { document.getElementById('burgerModal').classList.remove('open'); }
+
+// ── VOICE ────────────────────────────────────────────────────────
+let _recognition = null, _isRecording = false, _speechSupported = false;
+function initSpeech() {
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SpeechRecognition) { _speechSupported = false; return; }
+  _speechSupported = true; _recognition = new SpeechRecognition(); _recognition.lang = 'ru-RU'; _recognition.continuous = false; _recognition.interimResults = false;
+  _recognition.onresult = async (e) => { const text = e.results[0][0].transcript; stopVoiceUI(); document.getElementById('steveMsg').textContent = '💭 Вы: ' + text; await sendVoiceToAgent(text); };
+  _recognition.onerror = () => stopVoiceUI();
+  _recognition.onend = () => stopVoiceUI();
+}
+function toggleVoice() {
+  if (!_speechSupported) { document.getElementById('steveMsg').textContent = '❌ Голосовой ввод недоступен'; return; }
+  if (_isRecording) { _recognition.stop(); stopVoiceUI(); } else { _recognition.start(); startVoiceUI(); }
+}
+function startVoiceUI() { _isRecording = true; document.getElementById('smicbtn').classList.add('recording'); document.getElementById('smicbtn').textContent = '⏹ Остановить запись'; document.getElementById('sfab').classList.add('recording'); document.getElementById('voiceWave').style.display = 'flex'; document.getElementById('steveMsg').textContent = '🎙️ Слушаю...'; }
+function stopVoiceUI() { _isRecording = false; document.getElementById('smicbtn').classList.remove('recording'); document.getElementById('smicbtn').textContent = '🎙️ Нажми для голосового ввода'; document.getElementById('sfab').classList.remove('recording'); document.getElementById('voiceWave').style.display = 'none'; }
+async function sendVoiceToAgent(text) {
+  document.getElementById('steveMsg').textContent = '⏳ Сократ думает...';
+  const result = await API.call('socrates', [{ role: 'system', content: AGENT_PROMPTS.socrates }, { role: 'user', content: text }]);
+  document.getElementById('steveMsg').textContent = result.output || 'Нет ответа';
+  if (result.output) speak(result.output);
+}
+async function sendToSocrates() {
+  const inp = document.getElementById('steveInput'); const text = inp.value.trim(); if (!text) return; inp.value = '';
+  document.getElementById('steveMsg').textContent = '⏳ Сократ думает...';
+  const result = await API.call('socrates', [{ role: 'system', content: AGENT_PROMPTS.socrates }, { role: 'user', content: text }]);
+  document.getElementById('steveMsg').textContent = result.output || 'Нет ответа';
+  if (result.output) speak(result.output);
+}
+function speak(text) { if (!window.speechSynthesis || !text) return; const utt = new SpeechSynthesisUtterance(text.slice(0, 300)); utt.lang = 'ru-RU'; speechSynthesis.cancel(); speechSynthesis.speak(utt); }
+function openSteve() { document.getElementById('sov').classList.add('open'); document.getElementById('ssheet').classList.add('open'); }
+function closeSteve() { document.getElementById('sov').classList.remove('open'); document.getElementById('ssheet').classList.remove('open'); if (_isRecording) { _recognition?.stop(); stopVoiceUI(); } speechSynthesis?.cancel(); }
+
+// ── ПРОЧИЕ ───────────────────────────────────────────────────────
+function updateLockTime() { const now = new Date(); document.getElementById('lockTime').textContent = now.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }); document.getElementById('lockDate').textContent = now.toLocaleDateString('ru-RU', { weekday: 'long', day: 'numeric', month: 'long' }); }
+function updateConnectionUI() { document.getElementById('offlineBanner').classList.toggle('hidden', State.isOnline); }
+function showPage(pageId, navEl) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById(pageId)?.classList.add('active');
+  document.querySelectorAll('.bn').forEach(b => b.classList.remove('active'));
+  if (navEl) navEl.classList.add('active');
+  else { const pages = ['pg-home', 'pg-cmd', 'pg-hier', 'pg-agents']; const idx = pages.indexOf(pageId); if (idx >= 0) document.querySelectorAll('.bn')[idx]?.classList.add('active'); }
+  document.getElementById('notifPanel').classList.remove('open');
+  if (pageId === 'pg-agents') renderAgents();
+  if (pageId === 'pg-hier') renderHierarchy();
+  window.scrollTo(0, 0);
+}
+function startTicker() {
+  const items = [{ text: 'NXT.COACH', cls: 'ti-brand' }, { text: '◆', cls: 'ti-sep' }, { text: 'AI-INDEX: 9.2 ▲', cls: 'ti-blue' }, { text: '◆', cls: 'ti-sep' }, { text: 'КЛИО — ПАМЯТЬ', cls: 'ti-pos' }, { text: '|', cls: 'ti-sep' }, { text: '12 АГЕНТОВ', cls: 'ti-pos' }, { text: '|', cls: 'ti-sep' }, { text: 'ГОЛОСОВОЙ ВВОД', cls: 'ti-blue' }];
+  document.getElementById('ticker').innerHTML = items.map(i => `<span class="ti ${i.cls}">${i.text}</span>`).join('') + items.map(i => `<span class="ti ${i.cls}">${i.text}</span>`).join('');
+}
+function showNTUIndicator(state) { const el = document.getElementById('ntuIndicator'); el.className = 'ntu-indicator ' + state; document.getElementById('ntuText').textContent = state === 'planning' ? 'NTU планирует...' : 'NTU выполняет...'; }
+function hideNTUIndicator() { document.getElementById('ntuIndicator').className = 'ntu-indicator'; }
+function startMetricsTick() { setInterval(() => { document.getElementById('costIndicator').textContent = '$' + (State.metrics.totalCost || 0).toFixed(4); updateStatsDisplay(); }, 10000); }
+function updateQueueUI() { document.getElementById('queueCount').textContent = State.offlineQueue.length; document.getElementById('offlineQueue').classList.toggle('show', State.offlineQueue.length > 0); }
+function processOfflineQueue() { if (State.isOnline && State.offlineQueue.length) { State.offlineQueue = []; State.save('offline_queue', []); updateQueueUI(); showToast('✅ Очередь синхронизирована', 'success'); } }
+function forceSync() { processOfflineQueue(); }
+function escHtml(s) { return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+function showToast(msg, type = '') { let t = document.querySelector('.toast'); if (t) t.remove(); t = document.createElement('div'); t.className = 'toast' + (type ? ' toast-' + type : ''); t.textContent = msg; t.style.animation = 'toastIn 0.3s ease'; document.body.appendChild(t); setTimeout(() => { t.style.animation = 'toastOut 0.3s ease forwards'; setTimeout(() => t.remove(), 300); }, 3000); }
+
+// ── INIT ─────────────────────────────────────────────────────────
+function initUI() {
+  renderAgents(); renderTasks(); renderFeed(); renderNotifications(); updateBellBadge(); updateConnectionUI(); loadSettingsUI(); startTicker(); initChart(); startMetricsTick(); updateLockTime(); setInterval(updateLockTime, 1000); updateQueueUI();
+  document.getElementById('onlineCount').textContent = AGENTS.length;
+  if (State.user) { document.getElementById('userBurgerInfo').innerHTML = `<div style="font-weight:600;color:var(--t1)">${State.user.name}</div><div style="margin-top:2px">${State.user.role || ''} · ${State.user.company || ''}</div><div style="margin-top:2px;color:var(--blue)">${State.user.accessRole || 'staff'}</div>`; }
+}
+document.addEventListener('DOMContentLoaded', () => { initSpeech(); State.init(); document.addEventListener('click', e => { const np = document.getElementById('notifPanel'); if (np && np.classList.contains('open') && !np.contains(e.target) && !e.target.closest('.icon-btn')) np.classList.remove('open'); }); });
+</script>
+</body>
+</html>
